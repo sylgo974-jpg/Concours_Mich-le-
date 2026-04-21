@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cartographie des Employeurs Territoriaux — Pas-de-Calais (62)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+  :root {
+    --navy: #1a2744;
+    --navy-light: #243360;
+    --gold: #c9a227;
+    --gold-light: #e8c04a;
+    --teal: #1e7a8c;
+    --teal-light: #25a0b8;
+    --cream: #f5f0e8;
+    --white: #ffffff;
+    --gray-100: #f0eee9;
+    --gray-200: #ddd9d0;
+    --gray-500: #8a8070;
+    --shadow: 0 4px 24px rgba(26,39,68,0.12);
+    --shadow-lg: 0 8px 48px rgba(26,39,68,0.18);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--navy);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  header {
+    background: var(--navy);
+    color: var(--white);
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    border-bottom: 3px solid var(--gold);
+    z-index: 1000;
+  }
+
+  .header-left h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.25rem;
+    letter-spacing: 0.01em;
+  }
+
+  .header-left span {
+    font-size: 0.78rem;
+    color: var(--gold-light);
+    font-weight: 300;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .header-stats {
+    display: flex;
+    gap: 20px;
+  }
+
+  .stat-pill {
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(201,162,39,0.3);
+    border-radius: 20px;
+    padding: 4px 14px;
+    font-size: 0.78rem;
+    color: var(--gold-light);
+    font-weight: 500;
+  }
+
+  .stat-pill strong {
+    color: var(--white);
+    font-size: 0.9rem;
+  }
+
+  .main-layout {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 320px;
+    background: var(--white);
+    display: flex;
+    flex-direction: column;
+    flex-shrink: 0;
+    border-right: 1px solid var(--gray-200);
+    z-index: 500;
+    overflow: hidden;
+  }
+
+  .sidebar-filters {
+    padding: 16px;
+    background: var(--gray-100);
+    border-bottom: 1px solid var(--gray-200);
+  }
+
+  .sidebar-filters h3 {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--gray-500);
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+
+  .search-box {
+    position: relative;
+    margin-bottom: 10px;
+  }
+
+  .search-box input {
+    width: 100%;
+    padding: 8px 12px 8px 34px;
+    border: 1.5px solid var(--gray-200);
+    border-radius: 8px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    background: var(--white);
+    color: var(--navy);
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .search-box input:focus { border-color: var(--teal); }
+
+  .search-icon {
+    position: absolute;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--gray-500);
+    font-size: 0.9rem;
+  }
+
+  .filter-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .filter-btn {
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1.5px solid var(--gray-200);
+    background: var(--white);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.18s;
+    color: var(--navy);
+  }
+
+  .filter-btn:hover { border-color: var(--teal); color: var(--teal); }
+  .filter-btn.active { background: var(--navy); color: var(--white); border-color: var(--navy); }
+  .filter-btn.active.epci { background: var(--teal); border-color: var(--teal); }
+  .filter-btn.active.commune { background: var(--navy-light); border-color: var(--navy-light); }
+  .filter-btn.active.dept { background: var(--gold); border-color: var(--gold); color: var(--navy); }
+
+  .results-count {
+    font-size: 0.72rem;
+    color: var(--gray-500);
+    margin-top: 8px;
+  }
+
+  .sidebar-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+  }
+
+  .sidebar-list::-webkit-scrollbar { width: 4px; }
+  .sidebar-list::-webkit-scrollbar-track { background: transparent; }
+  .sidebar-list::-webkit-scrollbar-thumb { background: var(--gray-200); border-radius: 2px; }
+
+  .list-item {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--gray-100);
+    cursor: pointer;
+    transition: background 0.15s;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .list-item:hover { background: var(--gray-100); }
+  .list-item.selected { background: #e8f4f7; border-left: 3px solid var(--teal); }
+
+  .item-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-top: 4px;
+    flex-shrink: 0;
+  }
+
+  .item-info { flex: 1; min-width: 0; }
+
+  .item-name {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--navy);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .item-type {
+    font-size: 0.72rem;
+    color: var(--gray-500);
+    margin-top: 2px;
+  }
+
+  .item-pop {
+    font-size: 0.7rem;
+    color: var(--teal);
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  /* POPUP */
+  .detail-panel {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    width: 300px;
+    background: var(--white);
+    border-radius: 12px;
+    box-shadow: var(--shadow-lg);
+    border: 1px solid var(--gray-200);
+    z-index: 1000;
+    overflow: hidden;
+    transform: translateY(20px);
+    opacity: 0;
+    transition: all 0.25s ease;
+    pointer-events: none;
+  }
+
+  .detail-panel.visible {
+    transform: translateY(0);
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  .detail-header {
+    padding: 14px 16px;
+    color: var(--white);
+  }
+
+  .detail-header.type-epci { background: var(--teal); }
+  .detail-header.type-commune { background: var(--navy-light); }
+  .detail-header.type-dept { background: var(--gold); }
+  .detail-header.type-dept { color: var(--navy); }
+
+  .detail-header h4 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1rem;
+    margin-bottom: 2px;
+  }
+
+  .detail-header .detail-subtitle {
+    font-size: 0.72rem;
+    opacity: 0.85;
+    font-weight: 300;
+  }
+
+  .detail-body { padding: 14px 16px; }
+
+  .detail-section {
+    margin-bottom: 12px;
+  }
+
+  .detail-section h5 {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--gray-500);
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  .service-tag {
+    display: inline-block;
+    background: var(--gray-100);
+    border: 1px solid var(--gray-200);
+    color: var(--navy);
+    font-size: 0.7rem;
+    padding: 3px 9px;
+    border-radius: 12px;
+    margin: 2px 2px 2px 0;
+    font-weight: 500;
+  }
+
+  .close-btn {
+    position: absolute;
+    top: 10px;
+    right: 12px;
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: var(--white);
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: bold;
+  }
+
+  .close-btn.dark { color: var(--navy); }
+
+  /* MAP */
+  #map {
+    flex: 1;
+    position: relative;
+  }
+
+  .leaflet-popup-content-wrapper {
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.82rem;
+    color: var(--navy);
+  }
+
+  .leaflet-popup-tip { display: none; }
+
+  /* LEGEND */
+  .legend {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    background: var(--white);
+    border-radius: 10px;
+    padding: 12px 16px;
+    box-shadow: var(--shadow);
+    z-index: 900;
+    border: 1px solid var(--gray-200);
+    font-size: 0.75rem;
+  }
+
+  .legend h4 {
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--gray-500);
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+    color: var(--navy);
+  }
+
+  .legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  /* COLORS */
+  .color-dept { background: #c9a227; }
+  .color-epci { background: #1e7a8c; }
+  .color-commune { background: #1a2744; }
+
+  @media (max-width: 768px) {
+    .sidebar { width: 260px; }
+    .header-stats { display: none; }
+    .detail-panel { width: 260px; right: 10px; bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-left">
+    <h1>Employeurs Territoriaux — Pas-de-Calais</h1>
+    <span>Communes +5 000 hab. · EPCI · Département · 62</span>
+  </div>
+  <div class="header-stats">
+    <div class="stat-pill"><strong id="stat-total">0</strong> entités</div>
+    <div class="stat-pill"><strong id="stat-visible">0</strong> affichées</div>
+  </div>
+</header>
+
+<div class="main-layout">
+  <div class="sidebar">
+    <div class="sidebar-filters">
+      <h3>Filtres</h3>
+      <div class="search-box">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" placeholder="Rechercher une collectivité…">
+      </div>
+      <div class="filter-row">
+        <button class="filter-btn active" data-filter="all">Tous</button>
+        <button class="filter-btn dept" data-filter="dept">Département</button>
+        <button class="filter-btn epci" data-filter="epci">EPCI</button>
+        <button class="filter-btn commune" data-filter="commune">Communes</button>
+      </div>
+      <div class="results-count" id="results-count">Chargement…</div>
+    </div>
+    <div class="sidebar-list" id="sidebar-list"></div>
+  </div>
+
+  <div id="map">
+    <div class="legend">
+      <h4>Légende</h4>
+      <div class="legend-item"><div class="legend-dot color-dept"></div> Conseil Départemental</div>
+      <div class="legend-item"><div class="legend-dot color-epci"></div> EPCI / CA / CC</div>
+      <div class="legend-item"><div class="legend-dot color-commune"></div> Communes +5 000 hab.</div>
+    </div>
+    <div class="detail-panel" id="detail-panel">
+      <button class="close-btn" id="close-detail" onclick="closeDetail()">✕</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =============================================
+// DONNÉES : Employeurs territoriaux du Pas-de-Calais
+// =============================================
+const ENTITIES = [
+  // === DÉPARTEMENT ===
+  {
+    id: 1, type: "dept", name: "Conseil Départemental du Pas-de-Calais",
+    lat: 50.4397, lng: 2.8233, ville: "Arras",
+    services: ["Administration générale", "Action sociale", "Routes départementales", "Collèges", "PMI", "RSA/insertion", "Archives départementales", "SDIS"],
+    pop: null, note: "Siège : Arras"
+  },
+
+  // === EPCI ===
+  {
+    id: 10, type: "epci", name: "CA d'Arras",
+    lat: 50.2928, lng: 2.7793, ville: "Arras",
+    services: ["Développement économique", "Urbanisme", "Déchets", "Transport", "Eau/assainissement", "Culture", "Sport"],
+    pop: "~100 000 hab.", note: "Communauté d'Agglomération"
+  },
+  {
+    id: 11, type: "epci", name: "CA Lens-Liévin",
+    lat: 50.4299, lng: 2.8330, ville: "Lens",
+    services: ["Développement économique", "Déchets", "Transport", "Habitat", "Culture", "Sport", "Eau/assainissement"],
+    pop: "~250 000 hab.", note: "Communauté d'Agglomération"
+  },
+  {
+    id: 12, type: "epci", name: "CA de Béthune-Bruay",
+    lat: 50.5302, lng: 2.6402, ville: "Béthune",
+    services: ["Développement économique", "Déchets", "Transport", "Urbanisme", "Eau/assainissement", "Habitat"],
+    pop: "~300 000 hab.", note: "Artois Comelle Terres d'Opale"
+  },
+  {
+    id: 13, type: "epci", name: "CA Pays de Saint-Omer",
+    lat: 50.7480, lng: 2.2572, ville: "Saint-Omer",
+    services: ["Développement économique", "Déchets", "Tourisme", "Eau/assainissement", "Habitat"],
+    pop: "~110 000 hab.", note: "Communauté d'Agglomération"
+  },
+  {
+    id: 14, type: "epci", name: "CA du Boulonnais",
+    lat: 50.7270, lng: 1.6142, ville: "Boulogne-sur-Mer",
+    services: ["Port", "Développement économique", "Déchets", "Tourisme", "Eau/assainissement", "Culture"],
+    pop: "~115 000 hab.", note: "Communauté d'Agglomération"
+  },
+  {
+    id: 15, type: "epci", name: "CA de la Terre des 2 Caps",
+    lat: 50.8610, lng: 1.8670, ville: "Marquise",
+    services: ["Développement économique", "Tourisme", "Déchets", "Eau/assainissement"],
+    pop: "~35 000 hab.", note: "Communauté de Communes"
+  },
+  {
+    id: 16, type: "epci", name: "CC Monts de Flandre-Plaine de la Lys",
+    lat: 50.7102, lng: 2.6540, ville: "Merville",
+    services: ["Développement économique", "Déchets", "Eau/assainissement", "Sport"],
+    pop: "~60 000 hab.", note: "Communauté de Communes"
+  },
+  {
+    id: 17, type: "epci", name: "CC des 7 Vallées",
+    lat: 50.4050, lng: 2.1060, ville: "Hesdin",
+    services: ["Développement économique", "Déchets", "Tourisme", "Sport"],
+    pop: "~40 000 hab.", note: "Communauté de Communes"
+  },
+  {
+    id: 18, type: "epci", name: "CC Cœur de Flandre",
+    lat: 50.6500, lng: 2.5200, ville: "Lillers",
+    services: ["Développement économique", "Déchets", "Eau/assainissement"],
+    pop: "~65 000 hab.", note: "Communauté de Communes"
+  },
+  {
+    id: 19, type: "epci", name: "CC Pays de Lumbres",
+    lat: 50.7060, lng: 2.1260, ville: "Lumbres",
+    services: ["Développement économique", "Déchets", "Tourisme", "Eau/assainissement"],
+    pop: "~35 000 hab.", note: "Communauté de Communes"
+  },
+  {
+    id: 20, type: "epci", name: "CC Opale Sud",
+    lat: 50.5700, lng: 1.7300, ville: "Le Touquet",
+    services: ["Tourisme", "Déchets", "Eau/assainissement", "Développement économique"],
+    pop: "~55 000 hab.", note: "Communauté de Communes"
+  },
+  {
+    id: 21, type: "epci", name: "CC Osartis-Marquion",
+    lat: 50.2200, lng: 3.0500, ville: "Marquion",
+    services: ["Développement économique", "Déchets", "Eau/assainissement"],
+    pop: "~30 000 hab.", note: "Communauté de Communes"
+  },
+  {
+    id: 22, type: "epci", name: "CC Ternois 7 Vallées",
+    lat: 50.3200, lng: 2.2900, ville: "Saint-Pol-sur-Ternoise",
+    services: ["Développement économique", "Déchets", "Tourisme"],
+    pop: "~40 000 hab.", note: "Communauté de Communes"
+  },
+  {
+    id: 23, type: "epci", name: "CC Mer & Terres d'Opale",
+    lat: 50.9600, lng: 1.8540, ville: "Calais",
+    services: ["Port", "Tourisme", "Déchets", "Développement économique", "Eau/assainissement"],
+    pop: "~115 000 hab.", note: "Communauté d'Agglomération"
+  },
+  {
+    id: 24, type: "epci", name: "CC Région d'Audruicq",
+    lat: 50.8800, lng: 2.0700, ville: "Audruicq",
+    services: ["Développement économique", "Déchets", "Eau/assainissement"],
+    pop: "~25 000 hab.", note: "Communauté de Communes"
+  },
+  {
+    id: 25, type: "epci", name: "CC du Ternois",
+    lat: 50.3600, lng: 2.3400, ville: "Pernes",
+    services: ["Développement économique", "Déchets"],
+    pop: "~20 000 hab.", note: "Communauté de Communes"
+  },
+
+  // === COMMUNES > 5 000 HAB ===
+  {
+    id: 100, type: "commune", name: "Arras", lat: 50.2928, lng: 2.7793,
+    services: ["État civil", "Urbanisme", "Police municipale", "Action sociale", "Culture", "Sport", "Enseignement", "CCAS"],
+    pop: "~42 000 hab.", note: "Préfecture du Pas-de-Calais"
+  },
+  {
+    id: 101, type: "commune", name: "Calais", lat: 50.9513, lng: 1.8587,
+    services: ["État civil", "Urbanisme", "Police municipale", "Action sociale", "Port", "Culture", "Sport", "CCAS"],
+    pop: "~73 000 hab.", note: "Sous-préfecture"
+  },
+  {
+    id: 102, type: "commune", name: "Boulogne-sur-Mer", lat: 50.7270, lng: 1.6142,
+    services: ["État civil", "Urbanisme", "Police municipale", "Pêche/Port", "Action sociale", "Culture", "Sport", "CCAS"],
+    pop: "~41 000 hab.", note: "Sous-préfecture"
+  },
+  {
+    id: 103, type: "commune", name: "Lens", lat: 50.4299, lng: 2.8330,
+    services: ["État civil", "Urbanisme", "Police municipale", "Action sociale", "Culture (Louvre-Lens)", "Sport", "CCAS"],
+    pop: "~32 000 hab.", note: "Sous-préfecture"
+  },
+  {
+    id: 104, type: "commune", name: "Béthune", lat: 50.5302, lng: 2.6402,
+    services: ["État civil", "Urbanisme", "Police municipale", "Action sociale", "Culture", "Sport", "CCAS"],
+    pop: "~25 000 hab.", note: "Sous-préfecture"
+  },
+  {
+    id: 105, type: "commune", name: "Liévin", lat: 50.4211, lng: 2.7780,
+    services: ["État civil", "Urbanisme", "Police municipale", "Action sociale", "Sport", "Culture", "CCAS"],
+    pop: "~32 000 hab.", note: ""
+  },
+  {
+    id: 106, type: "commune", name: "Hénin-Beaumont", lat: 50.4213, lng: 3.0077,
+    services: ["État civil", "Urbanisme", "Police municipale", "Action sociale", "CCAS", "Sport"],
+    pop: "~26 000 hab.", note: ""
+  },
+  {
+    id: 107, type: "commune", name: "Noeux-les-Mines", lat: 50.4852, lng: 2.6641,
+    services: ["État civil", "Urbanisme", "Action sociale", "Sport", "CCAS"],
+    pop: "~13 000 hab.", note: ""
+  },
+  {
+    id: 108, type: "commune", name: "Bruay-la-Buissière", lat: 50.4880, lng: 2.5463,
+    services: ["État civil", "Urbanisme", "Action sociale", "Sport", "CCAS", "Police municipale"],
+    pop: "~21 000 hab.", note: ""
+  },
+  {
+    id: 109, type: "commune", name: "Auchel", lat: 50.5040, lng: 2.4757,
+    services: ["État civil", "Urbanisme", "Action sociale", "Sport", "CCAS"],
+    pop: "~11 000 hab.", note: ""
+  },
+  {
+    id: 110, type: "commune", name: "Carvin", lat: 50.4930, lng: 3.0610,
+    services: ["État civil", "Urbanisme", "Action sociale", "Sport", "CCAS"],
+    pop: "~17 000 hab.", note: ""
+  },
+  {
+    id: 111, type: "commune", name: "Oignies", lat: 50.4680, lng: 3.0000,
+    services: ["État civil", "Urbanisme", "Action sociale", "Sport", "CCAS"],
+    pop: "~10 000 hab.", note: ""
+  },
+  {
+    id: 112, type: "commune", name: "Wingles", lat: 50.4919, lng: 2.8693,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~8 000 hab.", note: ""
+  },
+  {
+    id: 113, type: "commune", name: "Courrières", lat: 50.4619, lng: 2.9460,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~10 000 hab.", note: ""
+  },
+  {
+    id: 114, type: "commune", name: "Montigny-en-Gohelle", lat: 50.4239, lng: 2.9340,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~10 000 hab.", note: ""
+  },
+  {
+    id: 115, type: "commune", name: "Sallaumines", lat: 50.4127, lng: 2.8773,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~10 000 hab.", note: ""
+  },
+  {
+    id: 116, type: "commune", name: "Nœux-les-Mines", lat: 50.4852, lng: 2.6641,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~13 000 hab.", note: ""
+  },
+  {
+    id: 117, type: "commune", name: "Billy-Montigny", lat: 50.4200, lng: 2.9150,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~9 000 hab.", note: ""
+  },
+  {
+    id: 118, type: "commune", name: "Saint-Omer", lat: 50.7480, lng: 2.2572,
+    services: ["État civil", "Urbanisme", "Police municipale", "Action sociale", "Culture", "Sport", "CCAS"],
+    pop: "~14 000 hab.", note: "Sous-préfecture"
+  },
+  {
+    id: 119, type: "commune", name: "Longuenesse", lat: 50.7590, lng: 2.2160,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS", "Sport"],
+    pop: "~14 000 hab.", note: ""
+  },
+  {
+    id: 120, type: "commune", name: "Aire-sur-la-Lys", lat: 50.6400, lng: 2.3960,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS", "Culture"],
+    pop: "~10 000 hab.", note: ""
+  },
+  {
+    id: 121, type: "commune", name: "Marck", lat: 50.9540, lng: 1.9570,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~8 000 hab.", note: ""
+  },
+  {
+    id: 122, type: "commune", name: "Guînes", lat: 50.8680, lng: 1.8680,
+    services: ["État civil", "Urbanisme", "Action sociale", "Tourisme", "CCAS"],
+    pop: "~6 000 hab.", note: ""
+  },
+  {
+    id: 123, type: "commune", name: "Le Touquet-Paris-Plage", lat: 50.5230, lng: 1.5860,
+    services: ["État civil", "Urbanisme", "Tourisme", "Police municipale", "CCAS", "Culture", "Sport"],
+    pop: "~5 500 hab.", note: "Station balnéaire"
+  },
+  {
+    id: 124, type: "commune", name: "Étaples", lat: 50.5130, lng: 1.6400,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS", "Pêche"],
+    pop: "~12 000 hab.", note: ""
+  },
+  {
+    id: 125, type: "commune", name: "Berck", lat: 50.4080, lng: 1.5640,
+    services: ["État civil", "Urbanisme", "Tourisme", "Santé", "CCAS", "Culture"],
+    pop: "~14 000 hab.", note: "Station balnéaire/Santé"
+  },
+  {
+    id: 126, type: "commune", name: "Outreau", lat: 50.6870, lng: 1.6000,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS", "Sport"],
+    pop: "~15 000 hab.", note: ""
+  },
+  {
+    id: 127, type: "commune", name: "Saint-Martin-Boulogne", lat: 50.7100, lng: 1.6580,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~12 000 hab.", note: ""
+  },
+  {
+    id: 128, type: "commune", name: "Hesdin", lat: 50.3710, lng: 2.0370,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS", "Culture"],
+    pop: "~5 000 hab.", note: "Sous-préfecture"
+  },
+  {
+    id: 129, type: "commune", name: "Lillers", lat: 50.5640, lng: 2.4820,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS", "Sport"],
+    pop: "~10 000 hab.", note: ""
+  },
+  {
+    id: 130, type: "commune", name: "Annay", lat: 50.4688, lng: 2.8857,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~6 500 hab.", note: ""
+  },
+  {
+    id: 131, type: "commune", name: "Douvrin", lat: 50.4980, lng: 2.8310,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~5 500 hab.", note: ""
+  },
+  {
+    id: 132, type: "commune", name: "La Bassée", lat: 50.5300, lng: 2.8090,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~7 500 hab.", note: ""
+  },
+  {
+    id: 133, type: "commune", name: "Bully-les-Mines", lat: 50.4400, lng: 2.7240,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~12 000 hab.", note: ""
+  },
+  {
+    id: 134, type: "commune", name: "Harnes", lat: 50.4480, lng: 2.9060,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~13 000 hab.", note: ""
+  },
+  {
+    id: 135, type: "commune", name: "Grenay", lat: 50.4530, lng: 2.7990,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~7 500 hab.", note: ""
+  },
+  {
+    id: 136, type: "commune", name: "Mazingarbe", lat: 50.4610, lng: 2.7550,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~8 000 hab.", note: ""
+  },
+  {
+    id: 137, type: "commune", name: "Avion", lat: 50.4076, lng: 2.8340,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~18 000 hab.", note: ""
+  },
+  {
+    id: 138, type: "commune", name: "Méricourt", lat: 50.4010, lng: 2.8790,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~12 000 hab.", note: ""
+  },
+  {
+    id: 139, type: "commune", name: "Rouvroy", lat: 50.4000, lng: 2.9230,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~8 500 hab.", note: ""
+  },
+  {
+    id: 140, type: "commune", name: "Fouquières-lès-Lens", lat: 50.4380, lng: 2.8690,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~7 000 hab.", note: ""
+  },
+  {
+    id: 141, type: "commune", name: "Achicourt", lat: 50.2730, lng: 2.7690,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~8 000 hab.", note: ""
+  },
+  {
+    id: 142, type: "commune", name: "Sainte-Catherine", lat: 50.3050, lng: 2.7530,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~5 500 hab.", note: ""
+  },
+  {
+    id: 143, type: "commune", name: "Saint-Nicolas", lat: 50.3110, lng: 2.8120,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~7 000 hab.", note: ""
+  },
+  {
+    id: 144, type: "commune", name: "Dainville", lat: 50.2890, lng: 2.7450,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~5 500 hab.", note: ""
+  },
+  {
+    id: 145, type: "commune", name: "Bapaume", lat: 50.1040, lng: 2.8490,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS", "Culture"],
+    pop: "~5 000 hab.", note: "Sous-préfecture"
+  },
+  {
+    id: 146, type: "commune", name: "Barlin", lat: 50.4570, lng: 2.6290,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~8 000 hab.", note: ""
+  },
+  {
+    id: 147, type: "commune", name: "Divion", lat: 50.4700, lng: 2.6050,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~8 000 hab.", note: ""
+  },
+  {
+    id: 148, type: "commune", name: "Isbergues", lat: 50.6250, lng: 2.4620,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~9 000 hab.", note: ""
+  },
+  {
+    id: 149, type: "commune", name: "Wizernes", lat: 50.7300, lng: 2.2080,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~5 500 hab.", note: ""
+  },
+  {
+    id: 150, type: "commune", name: "Fruges", lat: 50.5150, lng: 2.1290,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~3 000 hab.", note: "Sous-préfecture"
+  },
+  {
+    id: 151, type: "commune", name: "Marquise", lat: 50.8300, lng: 1.7060,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~5 000 hab.", note: ""
+  },
+  {
+    id: 152, type: "commune", name: "Samer", lat: 50.6290, lng: 1.7440,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~3 500 hab.", note: ""
+  },
+  {
+    id: 153, type: "commune", name: "Le Portel", lat: 50.7130, lng: 1.5770,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS", "Pêche"],
+    pop: "~9 500 hab.", note: ""
+  },
+  {
+    id: 154, type: "commune", name: "Wimille", lat: 50.7650, lng: 1.6250,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~5 500 hab.", note: ""
+  },
+  {
+    id: 155, type: "commune", name: "Lumbres", lat: 50.7060, lng: 2.1260,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~4 500 hab.", note: ""
+  },
+  {
+    id: 156, type: "commune", name: "Houdain", lat: 50.4630, lng: 2.5490,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~7 000 hab.", note: ""
+  },
+  {
+    id: 157, type: "commune", name: "Marles-les-Mines", lat: 50.5020, lng: 2.5100,
+    services: ["État civil", "Urbanisme", "Action sociale", "CCAS"],
+    pop: "~7 500 hab.", note: ""
+  }
+];
+
+// =============================================
+// INIT MAP
+// =============================================
+const map = L.map('map', {
+  center: [50.5, 2.5],
+  zoom: 9,
+  zoomControl: true
+});
+
+L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+  attribution: '©OpenStreetMap ©CartoDB',
+  subdomains: 'abcd', maxZoom: 19
+}).addTo(map);
+
+// Couleurs par type
+const COLORS = { dept: '#c9a227', epci: '#1e7a8c', commune: '#1a2744' };
+const LABELS = { dept: 'Conseil Départemental', epci: 'EPCI / Intercommunalité', commune: 'Commune' };
+
+let markers = {};
+let currentFilter = 'all';
+let selectedId = null;
+
+function createMarker(entity) {
+  const color = COLORS[entity.type];
+  const radius = entity.type === 'dept' ? 14 : entity.type === 'epci' ? 10 : 7;
+  const weight = entity.type === 'dept' ? 3 : 2;
+
+  const circle = L.circleMarker([entity.lat, entity.lng], {
+    radius, color: '#fff', weight,
+    fillColor: color, fillOpacity: 0.9
+  }).addTo(map);
+
+  circle.on('click', () => showDetail(entity));
+  circle.on('mouseover', () => {
+    circle.setStyle({ radius: radius + 3, fillOpacity: 1 });
+  });
+  circle.on('mouseout', () => {
+    if (selectedId !== entity.id)
+      circle.setStyle({ radius, fillOpacity: 0.9 });
+  });
+
+  markers[entity.id] = { circle, radius };
+}
+
+ENTITIES.forEach(createMarker);
+
+// =============================================
+// SIDEBAR
+// =============================================
+function renderList(filter, search) {
+  const list = document.getElementById('sidebar-list');
+  list.innerHTML = '';
+  let count = 0;
+
+  const filtered = ENTITIES.filter(e => {
+    const matchType = filter === 'all' || e.type === filter;
+    const matchSearch = !search || e.name.toLowerCase().includes(search.toLowerCase());
+    return matchType && matchSearch;
+  });
+
+  // Trier : dept > epci > commune, puis alpha
+  filtered.sort((a, b) => {
+    const order = { dept: 0, epci: 1, commune: 2 };
+    if (order[a.type] !== order[b.type]) return order[a.type] - order[b.type];
+    return a.name.localeCompare(b.name);
+  });
+
+  filtered.forEach(e => {
+    const item = document.createElement('div');
+    item.className = 'list-item' + (selectedId === e.id ? ' selected' : '');
+    item.dataset.id = e.id;
+    item.innerHTML = `
+      <div class="item-dot" style="background:${COLORS[e.type]}"></div>
+      <div class="item-info">
+        <div class="item-name">${e.name}</div>
+        <div class="item-type">${LABELS[e.type]}${e.note ? ' · ' + e.note : ''}</div>
+      </div>
+      ${e.pop ? `<div class="item-pop">${e.pop}</div>` : ''}
+    `;
+    item.addEventListener('click', () => {
+      map.setView([e.lat, e.lng], 12, { animate: true });
+      showDetail(e);
+    });
+    list.appendChild(item);
+    count++;
+  });
+
+  document.getElementById('results-count').textContent = `${count} entité${count > 1 ? 's' : ''} affichée${count > 1 ? 's' : ''}`;
+  document.getElementById('stat-visible').textContent = count;
+
+  // Sync markers visibility
+  ENTITIES.forEach(e => {
+    const inFilter = filter === 'all' || e.type === filter;
+    const inSearch = !search || e.name.toLowerCase().includes(search.toLowerCase());
+    if (markers[e.id]) {
+      if (inFilter && inSearch) {
+        markers[e.id].circle.addTo(map);
+      } else {
+        markers[e.id].circle.remove();
+      }
+    }
+  });
+}
+
+// =============================================
+// DETAIL PANEL
+// =============================================
+function showDetail(entity) {
+  selectedId = entity.id;
+
+  // Reset previous selected list item style
+  document.querySelectorAll('.list-item').forEach(el => el.classList.remove('selected'));
+  const listItem = document.querySelector(`.list-item[data-id="${entity.id}"]`);
+  if (listItem) {
+    listItem.classList.add('selected');
+    listItem.scrollIntoView({ block: 'nearest' });
+  }
+
+  const panel = document.getElementById('detail-panel');
+  const typeLabel = LABELS[entity.type];
+  const isDept = entity.type === 'dept';
+
+  const servicesTags = entity.services.map(s =>
+    `<span class="service-tag">${s}</span>`
+  ).join('');
+
+  panel.innerHTML = `
+    <div class="detail-header type-${entity.type}">
+      <h4>${entity.name}</h4>
+      <div class="detail-subtitle">${typeLabel}${entity.ville ? ' · ' + entity.ville : ''}${entity.pop ? ' · ' + entity.pop : ''}</div>
+      <button class="close-btn ${isDept ? 'dark' : ''}" onclick="closeDetail()">✕</button>
+    </div>
+    <div class="detail-body">
+      <div class="detail-section">
+        <h5>Services / Compétences</h5>
+        ${servicesTags}
+      </div>
+      ${entity.note ? `<div class="detail-section" style="color:#8a8070;font-size:0.72rem;margin-top:4px">📍 ${entity.note}</div>` : ''}
+    </div>
+  `;
+
+  panel.classList.add('visible');
+}
+
+function closeDetail() {
+  document.getElementById('detail-panel').classList.remove('visible');
+  selectedId = null;
+  document.querySelectorAll('.list-item').forEach(el => el.classList.remove('selected'));
+}
+
+// =============================================
+// FILTRES & SEARCH
+// =============================================
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentFilter = btn.dataset.filter;
+    renderList(currentFilter, document.getElementById('search-input').value);
+  });
+});
+
+document.getElementById('search-input').addEventListener('input', e => {
+  renderList(currentFilter, e.target.value);
+});
+
+// Init
+document.getElementById('stat-total').textContent = ENTITIES.length;
+renderList('all', '');
+</script>
+</body>
+</html>
